@@ -65,7 +65,7 @@ Preferred communication style: Simple, everyday language.
 
 **Data Models:**
 - Users: Authentication profile with optional metadata (email, name, profile image)
-- Tasks: Course assignments with type categorization, due dates, completion status
+- Tasks: Course assignments with type categorization, due dates, completion status, Google Calendar sync status
 - Notes: Rich text content linked to courses with optional task associations
 - Sessions: Server-side session storage for auth persistence
 
@@ -92,4 +92,53 @@ Preferred communication style: Simple, everyday language.
 
 **Third-Party Services:**
 - Font delivery via Google Fonts (Inter, JetBrains Mono)
+- Google Calendar API integration via Replit connector for task syncing
 - No external email service configured yet (planned feature based on design docs)
+
+## Features
+
+### Core Features (Implemented)
+
+**Task Management:**
+- Create, edit, and delete tasks
+- Task categorization by type (homework, problem-set, exam, project)
+- Course-based organization
+- Due date tracking with countdown timers
+- Automatic urgency detection (overdue, urgent, normal)
+- Task filtering by type and course
+- Completion status tracking
+
+**Google Calendar Integration:**
+- One-click sync of tasks to Google Calendar
+- Automatic calendar event creation with task details
+- Real-time sync status indicators ("Synced" badge)
+- Email and popup reminders (24 hours before due date)
+- Ability to unsync tasks from calendar
+- Automatic event updates when task details change
+
+**Note Taking:**
+- Create and organize class notes
+- Link notes to specific courses
+- Optional task linking for assignment-related notes
+- Search functionality across all notes
+- Rich text content support
+
+**Dashboard:**
+- Real-time statistics (total tasks, due today, overdue, completed this week)
+- Upcoming tasks overview sorted by due date
+- Quick access to create new tasks
+
+**Authentication:**
+- Secure Replit Auth (OIDC) integration
+- User profile management
+- Session-based authentication
+- Automatic login/logout handling
+
+### Planned Features (Future)
+
+**Phase 2:**
+- Email reminders for upcoming deadlines
+- AI-powered note summarization
+- Study plan generation based on tasks
+- Real-time collaboration for group projects
+- Calendar view with monthly/weekly layouts
