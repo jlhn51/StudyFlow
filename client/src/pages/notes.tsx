@@ -1,40 +1,76 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { NoteCard } from "@/components/note-card";
 import { EmptyState } from "@/components/empty-state";
 import { CreateNoteDialog } from "@/components/create-note-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { StickyNote, Plus, Search } from "lucide-react";
+import type { Note } from "@shared/schema";
 
 export default function Notes() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const { toast } = useToast();
 
-  // todo: remove mock functionality - replace with real data
-  const notes = [
-    {
-      id: "1",
-      title: "Quantum Mechanics Introduction",
-      course: "Physics 201",
-      content: "Key concepts: Wave-particle duality, Heisenberg uncertainty principle, Schrödinger equation. The double-slit experiment demonstrates the fundamental nature of quantum mechanics...",
-      createdAt: new Date(),
+  const { data: notes = [], isLoading } = useQuery<Note[]>({
+    queryKey: ["/api/notes"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/notes/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notes"] });
+      toast({ title: "Note deleted successfully" });
     },
-    {
-      id: "2",
-      title: "Derivative Rules",
-      course: "Math 201",
-      content: "Power rule: d/dx(x^n) = nx^(n-1). Product rule: d/dx(uv) = u'v + uv'. Quotient rule: d/dx(u/v) = (u'v - uv')/v^2. Chain rule: d/dx(f(g(x))) = f'(g(x))g'(x)",
-      createdAt: new Date(),
-      linkedTaskId: "1",
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to delete note",
+        variant: "destructive",
+      });
     },
-    {
-      id: "3",
-      title: "Shakespearean Themes",
-      course: "English 202",
-      content: "Common themes in Shakespeare's works: Love and passion, Power and ambition, Fate vs. free will, Appearance vs. reality, Revenge and justice...",
-      createdAt: new Date(),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/notes", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notes"] });
+      toast({ title: "Note created successfully" });
     },
-  ];
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create note",
+        variant: "destructive",
+      });
+    },
+  });
 
   const filteredNotes = notes.filter(
     (note) =>
@@ -68,14 +104,21 @@ export default function Notes() {
         />
       </div>
 
-      {filteredNotes.length > 0 ? (
+      {isLoading ? (
+        <div className="text-center py-8 text-muted-foreground">Loading...</div>
+      ) : filteredNotes.length > 0 ? (
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
           {filteredNotes.map((note) => (
             <NoteCard
               key={note.id}
-              {...note}
+              id={note.id}
+              title={note.title}
+              course={note.course}
+              content={note.content}
+              createdAt={new Date(note.createdAt!)}
+              linkedTaskId={note.linkedTaskId || undefined}
               onEdit={() => console.log("Edit note", note.id)}
-              onDelete={() => console.log("Delete note", note.id)}
+              onDelete={() => deleteMutation.mutate(note.id)}
             />
           ))}
         </div>
@@ -96,7 +139,7 @@ export default function Notes() {
       <CreateNoteDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
-        onSubmit={(note) => console.log("Note created:", note)}
+        onSubmit={(note) => createMutation.mutate(note)}
       />
     </div>
   );

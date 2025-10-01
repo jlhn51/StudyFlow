@@ -1,47 +1,105 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { StatsCard } from "@/components/stats-card";
 import { TaskCard } from "@/components/task-card";
 import { EmptyState } from "@/components/empty-state";
 import { CreateTaskDialog } from "@/components/create-task-dialog";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { CheckSquare, Clock, AlertCircle, CheckCircle2, Plus } from "lucide-react";
-import { addDays } from "date-fns";
+import { differenceInDays } from "date-fns";
+import type { Task } from "@shared/schema";
 
 export default function Dashboard() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  
-  // todo: remove mock functionality - replace with real data
-  const tasks = [
-    {
-      id: "1",
-      title: "Complete Calculus Problem Set",
-      course: "Math 201",
-      type: "problem-set" as const,
-      dueDate: addDays(new Date(), 2),
-      description: "Problems 15-30 from chapter 8",
+  const { toast } = useToast();
+
+  const { data: tasks = [], isLoading } = useQuery<Task[]>({
+    queryKey: ["/api/tasks"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/tasks/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Task deleted successfully" });
     },
-    {
-      id: "2",
-      title: "Physics Lab Report",
-      course: "Physics 101",
-      type: "homework" as const,
-      dueDate: addDays(new Date(), 5),
-      description: "Write up findings from pendulum experiment",
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to delete task",
+        variant: "destructive",
+      });
     },
-    {
-      id: "3",
-      title: "Midterm Exam",
-      course: "Chemistry 301",
-      type: "exam" as const,
-      dueDate: addDays(new Date(), 12),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/tasks", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Task created successfully" });
     },
-  ];
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create task",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const now = new Date();
+  const dueToday = tasks.filter((task) => {
+    const diff = differenceInDays(new Date(task.dueDate), now);
+    return diff === 0 && !task.completed;
+  }).length;
+
+  const overdue = tasks.filter((task) => {
+    const diff = differenceInDays(new Date(task.dueDate), now);
+    return diff < 0 && !task.completed;
+  }).length;
+
+  const completedThisWeek = tasks.filter((task) => {
+    if (!task.completed) return false;
+    const taskDate = new Date(task.updatedAt!);
+    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    return taskDate >= weekAgo;
+  }).length;
+
+  const upcomingTasks = tasks
+    .filter((task) => !task.completed)
+    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+    .slice(0, 6);
 
   const stats = [
-    { title: "Total Tasks", value: tasks.length, icon: CheckSquare, trend: "+2 from last week" },
-    { title: "Due Today", value: 0, icon: Clock },
-    { title: "Overdue", value: 0, icon: AlertCircle },
-    { title: "Completed This Week", value: 8, icon: CheckCircle2, trend: "+3 from last week" },
+    { title: "Total Tasks", value: tasks.filter(t => !t.completed).length, icon: CheckSquare },
+    { title: "Due Today", value: dueToday, icon: Clock },
+    { title: "Overdue", value: overdue, icon: AlertCircle },
+    { title: "Completed This Week", value: completedThisWeek, icon: CheckCircle2 },
   ];
 
   return (
@@ -65,14 +123,21 @@ export default function Dashboard() {
 
       <div>
         <h2 className="text-xl font-semibold mb-4">Upcoming Tasks</h2>
-        {tasks.length > 0 ? (
+        {isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">Loading...</div>
+        ) : upcomingTasks.length > 0 ? (
           <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-            {tasks.map((task) => (
+            {upcomingTasks.map((task) => (
               <TaskCard
                 key={task.id}
-                {...task}
+                id={task.id}
+                title={task.title}
+                course={task.course}
+                type={task.type as any}
+                dueDate={new Date(task.dueDate)}
+                description={task.description || undefined}
                 onEdit={() => console.log("Edit task", task.id)}
-                onDelete={() => console.log("Delete task", task.id)}
+                onDelete={() => deleteMutation.mutate(task.id)}
               />
             ))}
           </div>
@@ -90,7 +155,7 @@ export default function Dashboard() {
       <CreateTaskDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
-        onSubmit={(task) => console.log("Task created:", task)}
+        onSubmit={(task) => createMutation.mutate(task)}
       />
     </div>
   );

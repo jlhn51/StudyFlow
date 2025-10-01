@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { TaskCard } from "@/components/task-card";
 import { EmptyState } from "@/components/empty-state";
 import { CreateTaskDialog } from "@/components/create-task-dialog";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   Select,
   SelectContent,
@@ -11,55 +15,69 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CheckSquare, Plus, Filter } from "lucide-react";
-import { addDays, subDays } from "date-fns";
+import type { Task } from "@shared/schema";
 
 export default function Tasks() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [filterType, setFilterType] = useState("all");
   const [filterCourse, setFilterCourse] = useState("all");
+  const { toast } = useToast();
 
-  // todo: remove mock functionality - replace with real data
-  const tasks = [
-    {
-      id: "1",
-      title: "Complete Calculus Problem Set",
-      course: "Math 201",
-      type: "problem-set" as const,
-      dueDate: addDays(new Date(), 2),
-      description: "Problems 15-30 from chapter 8",
+  const { data: tasks = [], isLoading } = useQuery<Task[]>({
+    queryKey: ["/api/tasks"],
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/tasks/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Task deleted successfully" });
     },
-    {
-      id: "2",
-      title: "Physics Lab Report",
-      course: "Physics 101",
-      type: "homework" as const,
-      dueDate: addDays(new Date(), 5),
-      description: "Write up findings from pendulum experiment",
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to delete task",
+        variant: "destructive",
+      });
     },
-    {
-      id: "3",
-      title: "Midterm Exam",
-      course: "Chemistry 301",
-      type: "exam" as const,
-      dueDate: addDays(new Date(), 12),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/tasks", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Task created successfully" });
     },
-    {
-      id: "4",
-      title: "Research Paper Draft",
-      course: "English 202",
-      type: "project" as const,
-      dueDate: addDays(new Date(), 20),
-      description: "Submit first draft of research paper on Shakespeare",
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create task",
+        variant: "destructive",
+      });
     },
-    {
-      id: "5",
-      title: "Late Assignment",
-      course: "History 101",
-      type: "homework" as const,
-      dueDate: subDays(new Date(), 2),
-      description: "Essay on World War II",
-    },
-  ];
+  });
 
   const courses = ["all", ...Array.from(new Set(tasks.map((t) => t.course)))];
 
@@ -113,14 +131,21 @@ export default function Tasks() {
         </Select>
       </div>
 
-      {filteredTasks.length > 0 ? (
+      {isLoading ? (
+        <div className="text-center py-8 text-muted-foreground">Loading...</div>
+      ) : filteredTasks.length > 0 ? (
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
           {filteredTasks.map((task) => (
             <TaskCard
               key={task.id}
-              {...task}
+              id={task.id}
+              title={task.title}
+              course={task.course}
+              type={task.type as any}
+              dueDate={new Date(task.dueDate)}
+              description={task.description || undefined}
               onEdit={() => console.log("Edit task", task.id)}
-              onDelete={() => console.log("Delete task", task.id)}
+              onDelete={() => deleteMutation.mutate(task.id)}
             />
           ))}
         </div>
@@ -137,7 +162,7 @@ export default function Tasks() {
       <CreateTaskDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
-        onSubmit={(task) => console.log("Task created:", task)}
+        onSubmit={(task) => createMutation.mutate(task)}
       />
     </div>
   );
