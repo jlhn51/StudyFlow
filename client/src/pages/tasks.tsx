@@ -55,8 +55,8 @@ export default function Tasks() {
 
   const syncCalendarMutation = useMutation({
     mutationFn: (id: string) => apiRequest("POST", `/api/tasks/${id}/sync-calendar`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/tasks"] });
       toast({ title: "Task synced to Google Calendar" });
     },
     onError: (error: Error) => {
@@ -81,8 +81,8 @@ export default function Tasks() {
 
   const unsyncCalendarMutation = useMutation({
     mutationFn: (id: string) => apiRequest("DELETE", `/api/tasks/${id}/sync-calendar`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/tasks"] });
       toast({ title: "Task removed from Google Calendar" });
     },
     onError: (error: Error) => {

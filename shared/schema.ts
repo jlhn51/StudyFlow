@@ -43,11 +43,14 @@ export const tasks = pgTable("tasks", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertTaskSchema = createInsertSchema(tasks).omit({
+export const insertTaskSchema = createInsertSchema(tasks, {
+  dueDate: z.union([z.date(), z.string().transform((val) => new Date(val))]),
+}).omit({
   id: true,
   userId: true,
   createdAt: true,
   updatedAt: true,
+  googleCalendarEventId: true,
 });
 
 export type InsertTask = z.infer<typeof insertTaskSchema>;
