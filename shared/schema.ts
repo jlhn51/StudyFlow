@@ -38,6 +38,7 @@ export const tasks = pgTable("tasks", {
   type: varchar("type", { length: 20 }).notNull(),
   dueDate: timestamp("due_date").notNull(),
   completed: boolean("completed").notNull().default(false),
+  googleCalendarEventId: varchar("google_calendar_event_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
