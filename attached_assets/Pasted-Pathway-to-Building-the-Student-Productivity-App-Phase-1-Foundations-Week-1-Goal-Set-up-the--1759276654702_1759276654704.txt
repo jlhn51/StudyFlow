@@ -1,0 +1,110 @@
+Pathway to Building the Student Productivity App
+📍 Phase 1: Foundations (Week 1)
+
+Goal: Set up the skeleton of the app (frontend + backend + DB + auth).
+
+Project Setup
+
+Create a GitHub repo.
+
+Setup monorepo or two repos:
+
+client → React (with Vite or CRA + TailwindCSS).
+
+server → Node.js + Express.
+
+Configure .env for secrets (DB URI, email credentials).
+
+Database & Backend
+
+Set up MongoDB Atlas cluster.
+
+Define models: User, Task.
+
+Build routes:
+
+POST /api/tasks → create task
+
+GET /api/tasks → list tasks
+
+PUT /api/tasks/:id → update task
+
+DELETE /api/tasks/:id → delete task
+
+Auth
+
+Use Firebase Auth (email/password).
+
+Store UID in DB to link tasks with users.
+
+✅ By end of Week 1 → you can log in, add/edit tasks, and see them on a dashboard.
+
+📍 Phase 2: Student-Centered Features (Week 2)
+
+Goal: Make it unique for students, not just another to-do list.
+
+Task Categorization
+
+Add type field: "Homework", "Problem Set", "Exam", "Project".
+
+Auto-assign default reminder times:
+
+Homework → 2 days before
+
+Problem set → 3 days before
+
+Project → 1 week before
+
+Exam → 2 weeks before
+
+Reminders
+
+Use node-cron to schedule jobs when a task is created.
+
+Use Nodemailer to send emails.
+
+Allow users to adjust reminder date.
+
+Dashboard Enhancements
+
+Show tasks sorted by due date.
+
+Add filters by course/type.
+
+Show countdown for exams (e.g., “Exam in 13 days”).
+
+✅ By end of Week 2 → you’ll have an app tailored to students, with exam reminders & deadlines.
+
+📍 Phase 3: Advanced Features (Week 3–4)
+
+Goal: Add polish + impressive “wow” features.
+
+Study Plan Generator
+
+Input: exam date + topics.
+
+Output: suggested schedule (simple rule-based: evenly split study sessions across days).
+
+Future: integrate AI (OpenAI API for summaries & planning).
+
+Collaboration
+
+Allow users to share tasks/notes via link or invite.
+
+Real-time sync using Firebase or WebSockets.
+
+Notes Section
+
+Rich text editor for class notes (Quill.js, Draft.js, or TipTap).
+
+Link notes to tasks (e.g., “Math Exam → Notes”).
+
+UI Improvements
+
+Kanban view (like Trello) for tasks.
+
+Calendar integration (react-big-calendar).
+
+Mobile-friendly design with Tailwind.
+
+✅ By end of Week 4 → you’ll have a feature-rich student productivity platform.
