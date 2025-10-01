@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertTaskSchema, insertNoteSchema } from "@shared/schema";
+import { getUncachableGoogleCalendarClient } from "./googleCalendar";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup Replit Auth
@@ -127,6 +128,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting note:", error);
       res.status(500).json({ message: "Failed to delete note" });
+    }
+  });
+
+  // Google Calendar sync routes
+  app.post("/api/tasks/:id/sync-calendar", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const task = await storage.getTask(id, userId);
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+
+      const calendar = await getUncachableGoogleCalendarClient();
+      
+      const eventStartDate = new Date(task.dueDate);
+      eventStartDate.setHours(23, 59, 0, 0);
+      
+      const eventEndDate = new Date(eventStartDate);
+      eventEndDate.setHours(23, 59, 59, 999);
+
+      if (task.googleCalendarEventId) {
+        await calendar.events.update({
+          calendarId: 'primary',
+          eventId: task.googleCalendarEventId,
+          requestBody: {
+            summary: `${task.course}: ${task.title}`,
+            description: task.description || '',
+            start: {
+              dateTime: eventStartDate.toISOString(),
+              timeZone: 'UTC',
+            },
+            end: {
+              dateTime: eventEndDate.toISOString(),
+              timeZone: 'UTC',
+            },
+          },
+        });
+        res.json({ success: true, action: 'updated', eventId: task.googleCalendarEventId });
+      } else {
+        const event = await calendar.events.insert({
+          calendarId: 'primary',
+          requestBody: {
+            summary: `${task.course}: ${task.title}`,
+            description: task.description || '',
+            start: {
+              dateTime: eventStartDate.toISOString(),
+              timeZone: 'UTC',
+            },
+            end: {
+              dateTime: eventEndDate.toISOString(),
+              timeZone: 'UTC',
+            },
+            reminders: {
+              useDefault: false,
+              overrides: [
+                { method: 'email', minutes: 24 * 60 },
+                { method: 'popup', minutes: 60 },
+              ],
+            },
+          },
+        });
+
+        await storage.updateTask(id, userId, { googleCalendarEventId: event.data.id || undefined });
+        res.json({ success: true, action: 'created', eventId: event.data.id });
+      }
+    } catch (error) {
+      console.error("Error syncing to Google Calendar:", error);
+      res.status(500).json({ message: "Failed to sync to Google Calendar" });
+    }
+  });
+
+  app.delete("/api/tasks/:id/sync-calendar", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const task = await storage.getTask(id, userId);
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+
+      if (!task.googleCalendarEventId) {
+        return res.status(400).json({ message: "Task is not synced to Google Calendar" });
+      }
+
+      const calendar = await getUncachableGoogleCalendarClient();
+      await calendar.events.delete({
+        calendarId: 'primary',
+        eventId: task.googleCalendarEventId,
+      });
+
+      await storage.updateTask(id, userId, { googleCalendarEventId: null });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from Google Calendar:", error);
+      res.status(500).json({ message: "Failed to remove from Google Calendar" });
     }
   });
 

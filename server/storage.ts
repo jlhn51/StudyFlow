@@ -82,7 +82,7 @@ export class DatabaseStorage implements IStorage {
   async updateTask(
     id: string,
     userId: string,
-    taskData: Partial<InsertTask>
+    taskData: Partial<InsertTask> & { googleCalendarEventId?: string | null }
   ): Promise<Task | undefined> {
     const [task] = await db
       .update(tasks)

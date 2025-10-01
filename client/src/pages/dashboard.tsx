@@ -46,6 +46,58 @@ export default function Dashboard() {
     },
   });
 
+  const syncCalendarMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("POST", `/api/tasks/${id}/sync-calendar`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Task synced to Google Calendar" });
+    },
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to sync to Google Calendar",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const unsyncCalendarMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/tasks/${id}/sync-calendar`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Task removed from Google Calendar" });
+    },
+    onError: (error: Error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to remove from Google Calendar",
+        variant: "destructive",
+      });
+    },
+  });
+
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/tasks", data),
     onSuccess: () => {
@@ -136,8 +188,11 @@ export default function Dashboard() {
                 type={task.type as any}
                 dueDate={new Date(task.dueDate)}
                 description={task.description || undefined}
+                googleCalendarEventId={task.googleCalendarEventId}
                 onEdit={() => console.log("Edit task", task.id)}
                 onDelete={() => deleteMutation.mutate(task.id)}
+                onSyncCalendar={() => syncCalendarMutation.mutate(task.id)}
+                onUnsyncCalendar={() => unsyncCalendarMutation.mutate(task.id)}
               />
             ))}
           </div>

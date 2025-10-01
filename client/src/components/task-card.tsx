@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, Clock, Edit, Trash2 } from "lucide-react";
+import { Calendar, Clock, Edit, Trash2, CalendarPlus, CalendarX } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 
 export type TaskType = "homework" | "problem-set" | "exam" | "project";
@@ -13,8 +13,11 @@ interface TaskCardProps {
   type: TaskType;
   dueDate: Date;
   description?: string;
+  googleCalendarEventId?: string | null;
   onEdit?: () => void;
   onDelete?: () => void;
+  onSyncCalendar?: () => void;
+  onUnsyncCalendar?: () => void;
 }
 
 const taskTypeColors: Record<TaskType, string> = {
@@ -31,8 +34,11 @@ export function TaskCard({
   type,
   dueDate,
   description,
+  googleCalendarEventId,
   onEdit,
   onDelete,
+  onSyncCalendar,
+  onUnsyncCalendar,
 }: TaskCardProps) {
   const daysUntil = differenceInDays(dueDate, new Date());
   const isOverdue = daysUntil < 0;
@@ -44,6 +50,8 @@ export function TaskCard({
     ? "text-chart-4"
     : "text-muted-foreground";
 
+  const isSynced = !!googleCalendarEventId;
+
   return (
     <Card className="hover-elevate" data-testid={`card-task-${id}`}>
       <CardHeader className="pb-3">
@@ -53,8 +61,32 @@ export function TaskCard({
               {type.replace("-", " ")}
             </Badge>
             <Badge variant="secondary">{course}</Badge>
+            {isSynced && (
+              <Badge variant="outline" className="text-chart-3 border-chart-3/30">
+                Synced
+              </Badge>
+            )}
           </div>
           <div className="flex items-center gap-1">
+            {isSynced ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onUnsyncCalendar}
+                data-testid={`button-unsync-calendar-${id}`}
+              >
+                <CalendarX className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onSyncCalendar}
+                data-testid={`button-sync-calendar-${id}`}
+              >
+                <CalendarPlus className="h-4 w-4" />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
